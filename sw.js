@@ -1,7 +1,7 @@
 // Service worker: keeps the app itself available offline. Online, the newest files are always used.
 // Data from the Sheet (script.google.com) is never cached here.
 // Raise VERSION whenever app files change, so phones pick up the new version.
-const VERSION = 'ajyal-v15';
+const VERSION = 'ajyal-v16';
 const SHELL = [
   './',
   'index.html',
@@ -13,6 +13,9 @@ const SHELL = [
   'js/strings.js',
   'js/scanner.js',
   'js/receipt.js',
+  'js/morph.js',
+  'js/feel.js',
+  'img/logo-white.png',
   'icons/favicon-64.png',
   'img/mark-white.png',
   'img/logo-color.png',
@@ -43,18 +46,23 @@ self.addEventListener('fetch', (event) => {
   if (!sameSite && !fonts) return;
   event.respondWith(
     caches.open(VERSION).then(async (cache) => {
-      // The app's own files: newest from the network when online (so a change shows on the next refresh),
-      // the saved copy when offline. Fonts never change: saved copy first.
+      // The app's own files: newest from the network when it answers quickly (so a change shows on the
+      // next open), otherwise the saved copy at once, so a weak signal never keeps the app from opening.
+      // A slow answer still lands in the saved copy for next time. Fonts never change: saved copy first.
       if (sameSite) {
-        try {
-          const res = await fetch(req, { cache: 'no-cache' });
+        const cached = await cache.match(req, { ignoreSearch: true });
+        const fresh = fetch(req, { cache: 'no-cache' }).then((res) => {
           if (res && res.ok) cache.put(req, res.clone());
           return res;
-        } catch (err) {
-          const cached = await cache.match(req, { ignoreSearch: true });
-          if (cached) return cached;
-          throw err;
-        }
+        });
+        if (!cached) return fresh;
+        const timeout = new Promise((resolve) => setTimeout(() => resolve(null), 1800));
+        try {
+          const res = await Promise.race([fresh, timeout]);
+          if (res && res.ok) return res;
+        } catch (err) { /* offline */ }
+        fresh.catch(() => {});
+        return cached;
       }
       const cached = await cache.match(req);
       if (cached) return cached;

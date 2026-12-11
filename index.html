@@ -19,9 +19,17 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=Noto+Kufi+Arabic:wght@400;500;600;700&family=Noto+Sans+Arabic:wght@400;600;700&family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="app.css">
+<link rel="preload" href="img/logo-white.png" as="image">
+<style>
+  /* Launch screen: shown until the app has drawn itself, so it never flashes blank. */
+  .boot { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #1F1C4B; }
+  .boot img { width: 200px; height: auto; animation: boot 0.6s ease-out both; }
+  @keyframes boot { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .boot img { animation: none; } }
+</style>
 </head>
 <body>
-<div id="root"></div>
+<div id="root"><div class="boot"><img src="img/logo-white.png" alt="Ajyal Baghdad"></div></div>
 <noscript><p style="padding:24px;font-family:sans-serif">This app needs JavaScript turned on.</p></noscript>
 <script type="module" src="js/app.js"></script>
 </body>

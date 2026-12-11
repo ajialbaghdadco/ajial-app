@@ -5,6 +5,8 @@ import * as L from './logic.js';
 import { api, todayIso } from './api.js';
 import { startScan, stopScan, cameraSupported } from './scanner.js';
 import { drawReceipt, receiptFileName } from './receipt.js';
+import { morph } from './morph.js';
+import * as feel from './feel.js';
 
 const root = document.getElementById('root');
 document.documentElement.lang = S.lang;
@@ -23,6 +25,9 @@ const app = {
   route: 'home',
   param: '',
   lastRoute: '',
+  nav: 'tab',           // how the last screen change moved: tab (fade), push (deeper), pop (back)
+  navUntil: 0,
+  refreshing: false,
   toast: '',
   sheet: null,
   busy: false,
@@ -165,13 +170,23 @@ function readRoute() {
 function go(route, param) {
   location.hash = '#/' + route + (param ? '/' + encodeURIComponent(param) : '');
 }
+// Screen history, to know whether a change goes deeper (slide in), back (slide back) or across tabs (fade),
+// and to put each screen back where it was scrolled when you come back to it.
+const navStack = [];
+const scrollMemory = {};
 window.addEventListener('hashchange', async () => {
   const before = app.route;
+  const beforeKey = app.route + '/' + app.param;
+  scrollMemory[beforeKey] = window.scrollY;
   readRoute();
+  const key = app.route + '/' + app.param;
+  if (navStack.length && navStack[navStack.length - 1] === key) { app.nav = 'pop'; navStack.pop(); }
+  else if (TABS.includes(app.route)) { app.nav = 'tab'; navStack.length = 0; }
+  else { app.nav = 'push'; navStack.push(beforeKey); }
   if (before === 'scan' && app.route !== 'scan') { await stopScan(); app.scan.camera = 'off'; }
   routeData();
-  window.scrollTo(0, 0);
   render();
+  window.scrollTo(0, app.nav === 'pop' ? (scrollMemory[key] || 0) : 0);
 });
 
 // Screens that load extra data when opened.
@@ -194,20 +209,27 @@ function render() {
 
   const enter = app.lastRoute !== app.route + '/' + app.param;
   app.lastRoute = app.route + '/' + app.param;
+  // The screen-change animation class stays for its length, so a quick data update doesn't cut it off.
+  if (enter) app.navUntil = Date.now() + 360;
+  const navClass = Date.now() < app.navUntil ? 'nav-' + app.nav : '';
+  const working = app.busy || app.refreshing || (app.loading && !!app.state);
 
-  root.innerHTML = `
+  morph(root, `
   <div class="shell">
+    <div class="progress${working ? ' on' : ''}" aria-hidden="true"></div>
     ${topbar()}
     ${api.mock ? `<div class="demo-band" role="note">${e(S.demoBand)}</div>${roleStrip()}` : ''}
     ${app.offline ? `<div class="demo-band" role="note">${e(S.offline)}</div>` : ''}
-    <main id="main" class="${enter ? 'enter' : ''}" aria-busy="${app.loading}">
+    <main id="main" class="${navClass}" aria-busy="${app.loading}">
       ${body()}
       ${app.state ? `<footer class="credit" lang="${e(S.lang)}">${e(S.creditLine)}</footer>` : ''}
     </main>
     ${tabbar()}
     ${app.toast ? `<div class="toast" role="status" aria-live="polite">${e(app.toast)}</div>` : '<div class="sr-only" role="status" aria-live="polite"></div>'}
     ${app.sheet ? sheetView() : ''}
-  </div>`;
+  </div>`);
+  if (enter) feel.restartAnimation(document.getElementById('main'));
+  feel.syncLock(!!app.sheet);
 
   if (app.route === 'scan') mountVideo();
   if (enter && !app.sheet && app.state && document.activeElement === document.body) {
@@ -220,8 +242,12 @@ function render() {
   }
   if (app.sheet && app.sheetJustOpened) {
     app.sheetJustOpened = false;
+    // On a phone, don't pop the keyboard up the moment a panel opens (iPhone apps don't);
+    // move focus to the panel itself so VoiceOver still reads it.
+    const panel = document.querySelector('.sheet');
     const first = document.querySelector('.sheet input, .sheet button:not(.sheet-x), .sheet a');
-    if (first) first.focus();
+    if (feel.touch && panel) { panel.setAttribute('tabindex', '-1'); panel.focus({ preventScroll: true }); }
+    else if (first) first.focus();
   }
 }
 
@@ -418,7 +444,7 @@ function lookup(code) {
   const p = L.findByBarcode(app.state.products, c);
   app.scan.productId = p ? p.id : '';
   app.scan.notFound = p ? '' : c;
-  if (navigator.vibrate) navigator.vibrate(30);
+  feel.haptic();
   render();
 }
 
@@ -430,7 +456,7 @@ function scanView() {
   return `<div class="stack">
     ${header(S.scanTitle)}
     <div class="scan-box ${sc.camera === 'on' ? 'live' : ''}">
-      <div id="video-slot" class="video-slot"></div>
+      <div id="video-slot" class="video-slot" data-keep></div>
       <svg class="frame" width="160" height="120" viewBox="0 0 160 120" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" aria-hidden="true"><path d="M4 30V4h30M126 4h30v26M156 90v26h-30M34 116H4V90"></path><path d="M20 60h120" stroke="var(--accent)" stroke-width="3"></path></svg>
       <span class="scan-msg">${e(sc.cameraError || S.pointCamera)}</span>
     </div>
@@ -1254,7 +1280,7 @@ function sheetView() {
     content = `<form class="stack" data-form="record" novalidate>${cols.map(c => fieldFor(tab, c)).join('')}
       <button type="submit" class="btn primary" ${app.busy ? 'disabled' : ''}>${e(S.save)}</button></form>`;
   }
-  return `<div class="scrim" data-act="scrim">
+  return `<div class="scrim" data-act="scrim" data-exit>
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
       <div class="grabber" aria-hidden="true"></div>
       <div class="sheet-head"><h2 class="card-title big-text" id="sheet-title">${e(title)}</h2>
@@ -1474,9 +1500,10 @@ const ACTIONS = {
     const code = app.scan.notFound, p = prod(id);
     act('setBarcode', { productId: id, barcode: code }, S.linked(p.name)).then(r => { if (r && r.ok) { app.scan.productId = id; app.scan.notFound = ''; render(); } });
   },
-  sellThis(id) { addItem(id); go('sell'); },
-  addItem(id) { addItem(id); app.sheet = null; render(); },
+  sellThis(id) { feel.haptic(); addItem(id); go('sell'); },
+  addItem(id) { feel.haptic(); addItem(id); app.sheet = null; render(); },
   qty(arg) {
+    feel.haptic();
     const [i, d] = arg.split(':').map(Number);
     const it = app.sell.items[i];
     it.qty = Math.max(1, (Number(it.qty) || 0) + d);
@@ -1640,6 +1667,19 @@ document.addEventListener('keydown', (ev) => {
 });
 
 // ---------- Start ----------
+// Pull to refresh, swipe-down panels and the rest of the iPhone feel (feel.js).
+async function refresh() {
+  app.refreshing = true; render();
+  await load(true);
+  routeData();
+  app.refreshing = false; render();
+}
+feel.init({
+  onDismissSheet: () => { app.sheet = null; render(); },
+  onRefresh: refresh,
+  canRefresh: () => TABS.includes(app.route) && !!app.state && !app.signIn && app.route !== 'scan'
+});
+
 readRoute();
 if (!api.mock && !api.signedIn) { app.signIn = true; render(); }
 else { load().then(routeData); }
