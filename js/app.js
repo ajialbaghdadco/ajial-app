@@ -106,21 +106,31 @@ function toast(msg) {
 }
 
 // ---------- Data ----------
+function savedState() {
+  if (api.mock) return null;
+  try { return JSON.parse(localStorage.getItem(LAST_STATE + ':' + api.email) || 'null'); } catch (e) { return null; }
+}
+function useState(state) {
+  app.state = state; app.error = ''; app.offline = false; app.signIn = false;
+  if (!api.mock) localStorage.setItem(LAST_STATE + ':' + api.email, JSON.stringify(state));
+}
+
 async function load(quiet) {
+  // Show the last screen at once while the Sheet is read; it is replaced as soon as the new one arrives.
+  if (!app.state) { const saved = savedState(); if (saved) { app.state = saved; quiet = true; app.loading = false; render(); } }
   if (!quiet) { app.loading = true; render(); }
   try {
     const r = await api.state();
     if (r && r.ok) {
-      app.state = r.state; app.error = ''; app.offline = false; app.signIn = false;
-      if (!api.mock) localStorage.setItem(LAST_STATE, JSON.stringify(r.state));
+      useState(r.state);
     } else if (r && (r.code === 'auth' || r.code === 'notlisted')) {
       app.signIn = true; app.error = r.code === 'notlisted' ? S.signInNotListed : '';
     } else {
       app.error = (r && r.error) || S.errorLoad;
     }
   } catch (err) {
-    const cached = !api.mock && localStorage.getItem(LAST_STATE);
-    if (cached) { app.state = JSON.parse(cached); app.offline = true; }
+    const cached = savedState();
+    if (cached) { app.state = cached; app.offline = true; }
     else app.error = err.message || S.errorLoad;
   }
   app.loading = false;
@@ -134,7 +144,8 @@ async function act(action, payload, okMsg) {
   try { r = await api.call(action, payload); } catch (err) { r = { ok: false, error: err.message }; }
   app.busy = false;
   if (r && r.ok) {
-    await load(true);
+    if (r.state) { useState(r.state); render(); }   // the server sends the new screen with the save
+    else await load(true);
     if (okMsg) toast(typeof okMsg === 'function' ? okMsg(r) : okMsg);
   } else {
     if (r && r.code === 'auth') { app.signIn = true; }

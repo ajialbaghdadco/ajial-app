@@ -108,6 +108,14 @@ export const api = {
 
   get signedIn() { return MOCK || !!idToken; },
 
+  // Email inside the Google sign-in token (only to keep each person's saved screen apart on a shared phone;
+  // the server never trusts it and checks the token itself).
+  get email() {
+    if (MOCK || !idToken) return '';
+    try { return String(JSON.parse(atob(idToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).email || '').toLowerCase(); }
+    catch (e) { return ''; }
+  },
+
   // Live mode: draws the Google button into `el` and resolves once signed in.
   async signIn(el) {
     if (MOCK) return true;
