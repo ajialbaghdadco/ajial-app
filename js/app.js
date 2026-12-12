@@ -872,7 +872,7 @@ function menuView() {
     ${can('approveCredit') || st.pending.length ? `<section class="card">${item('#/approvals', can('approveCredit') ? S.approvals : S.myPending, st.pending.length ? `<span class="badge">${st.pending.length}</span>` : '')}</section>` : ''}
     <section class="card" aria-labelledby="mr"><h2 class="card-title" id="mr">${e(S.menuRecords)}</h2>
       ${item('#/customers', S.customersTitle)}${item('#/count', S.countTitle, (app.state.countReview || []).length ? `<span class="badge">${app.state.countReview.length}</span>` : '')}${tabs.map(t => item('#/records/' + t, S.tabNames[t])).join('')}</section>
-    ${st.money ? `<section class="card" aria-labelledby="mm"><h2 class="card-title" id="mm">${e(S.moneyTitle)}</h2>${item('#/money', S.moneyTitle)}${item('#/baghdad', S.baghdadTitle)}</section>` : ''}
+    ${st.money && st.me.role === 'Owner' ? `<section class="card" aria-labelledby="mm"><h2 class="card-title" id="mm">${e(S.moneyTitle)}</h2>${item('#/money', S.moneyTitle)}${item('#/baghdad', S.baghdadTitle)}</section>` : ''}
     ${st.me.realRole === 'Owner' ? `<section class="card" aria-labelledby="ma"><h2 class="card-title" id="ma">${e(S.menuAdmin)}</h2>${can('seeActivity') ? item('#/activity', S.activityTitle) : ''}${item('#/settings', S.settings)}</section>` : ''}
     <section class="card" aria-labelledby="lng"><h2 class="card-title" id="lng">${e(S.language)}</h2>
       <div class="pills fill" role="group" aria-labelledby="lng">

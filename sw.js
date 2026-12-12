@@ -1,7 +1,7 @@
 // Service worker: keeps the app itself available offline. Online, the newest files are always used.
 // Data from the Sheet (script.google.com) is never cached here.
 // Raise VERSION whenever app files change, so phones pick up the new version.
-const VERSION = 'ajyal-v17';
+const VERSION = 'ajyal-v18';
 const SHELL = [
   './',
   'index.html',
