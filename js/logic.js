@@ -866,7 +866,7 @@ export function planSetting(db, name, value, user) {
   var allowed = ['ViewAs', 'DefaultMarkupPct', 'StaffMaxDiscountPct', 'DefaultCreditTermsDays', 'DefaultCreditLimitIQD', 'QuoteValidHours', 'BusinessName',
     'ExpiryWarnDays', 'ReorderDays', 'ReceiptNoBase', 'ReceiptPhones', 'ReceiptAddress', 'BusinessNameAr'];
   if (allowed.indexOf(name) < 0) return fail(tr('That setting can only be changed in the Sheet.', 'هذا الإعداد يُغيَّر من جدول البيانات فقط.'));
-  if (name === 'ViewAs' && ROLES.indexOf(value) < 0) return fail(tr('Pick Owner, Partner or Staff.', 'اختر المالك أو الشريك أو الموظف.'));
+  if (name === 'ViewAs' && ROLES.indexOf(value) < 0) return fail(tr('Pick Goran, Diar or Mustafa.', 'اختر كوران أو ديار أو مصطفى.'));
   if ((name === 'DefaultMarkupPct' || name === 'StaffMaxDiscountPct') && (num(value) < 0 || num(value) > 100)) return fail(tr('Use a percent from 0 to 100.', 'استخدم نسبة من 0 إلى 100.'));
   if ((name === 'ExpiryWarnDays' || name === 'ReorderDays') && (num(value) < 1 || num(value) > 365)) return fail(tr('Use a number of days from 1 to 365.', 'استخدم عدد أيام من 1 إلى 365.'));
   if (name === 'ReceiptNoBase' && num(value) < 0) return fail(tr('Use 0 or a positive number.', 'استخدم صفراً أو رقماً موجباً.'));
@@ -1240,7 +1240,12 @@ export function activityRow(db, action, input, r, user, now) {
   } else if (action === 'addRecord') {
     ref = r.id; details = 'Added to ' + input.tab + '.';
   } else if (action === 'setting') {
-    ref = input.name; details = 'Changed setting ' + input.name + ' to ' + (r.value !== undefined ? r.value : input.value) + '.';
+    ref = input.name;
+    if (input.name === 'ViewAs') {
+      // Names, not role titles (Goran, 12 Dec 2026).
+      var held = (db.Users || []).filter(function (u) { return String(u.Role || '').trim() === input.value && u.Name; })[0];
+      details = 'Viewed the app as ' + (held ? held.Name : input.value) + '.';
+    } else details = 'Changed setting ' + input.name + ' to ' + (r.value !== undefined ? r.value : input.value) + '.';
   } else if (action === 'setBarcode') {
     ref = input.productId; details = 'Linked barcode ' + input.barcode + ' to ' + prodName(input.productId) + '.';
   } else if (action === 'notifyDelivery') {

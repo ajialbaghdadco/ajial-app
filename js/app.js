@@ -60,6 +60,11 @@ const plural = (unit, n) => !unit ? '' : (n === 1 ? unit.toLowerCase() : unit.to
 // Unit word for a count: from strings (e.g. Arabic) when given, else English plural.
 // A person's name as written in the chosen language (names in the Sheet stay as typed).
 const person = (n) => (S.people && S.people[n]) || n;
+// The name of whoever holds a role (Goran, Diar, Mustafa). Role titles are never shown: Goran's wish, 12 Dec 2026.
+const nameOfRole = (r) => {
+  const t = app.state && (app.state.team || []).find(x => x.role === r && x.name);
+  return person(t ? t.name : (S.demoPeople[r] || r));
+};
 const unitWord = (unit, n) => (S.units && S.units[unit]) || plural(unit, n);
 // Products sold in boxes and single pieces: quantities are pieces; show them as "2 boxes + 3 pieces".
 const packOf = (p) => ({ perPack: (p && p.perPack) || 1, unit: p ? p.unit : '', small: (p && p.small) || 'Piece' });
@@ -262,7 +267,7 @@ function topbar() {
       </span>
     </div>
     ${me ? `<div class="top-actions">
-      ${me.realRole === 'Owner' ? `<span class="role-chip">${e(S.roles[me.role])}</span>` : ''}
+      ${me.realRole === 'Owner' ? `<span class="role-chip">${e(nameOfRole(me.role))}</span>` : ''}
       <span class="avatar" aria-hidden="true">${e(initials(me.name))}</span>
       <button type="button" class="icon-btn" data-act="go" data-arg="menu" aria-label="${e(S.menu)}">${icon('menu', 22)}</button>
     </div>` : ''}
@@ -276,7 +281,7 @@ function roleStrip() {
     <div class="role-strip-head"><span class="eyebrow">${e(S.viewAs)}</span><span class="small">${e(S.sampleData)}</span></div>
     <div class="role-btns" role="group" aria-label="${e(S.viewAs)}">
       ${L.ROLES.map(r => `<button type="button" class="role-btn" aria-pressed="${cur === r}" data-act="mockRole" data-arg="${r}">
-        <span class="role-btn-title">${e(S.roles[r])}</span><span class="role-btn-name">${e(people[r])}</span></button>`).join('')}
+        <span class="role-btn-title">${e(people[r])}</span><span class="role-btn-name">${e(S.roles[r])}</span></button>`).join('')}
     </div>
   </div>`;
 }
@@ -966,7 +971,7 @@ function settingsView() {
     ${header(S.settingsTitle, S.settingsSub, 'menu')}
     <section class="card" aria-labelledby="va"><h2 class="card-title" id="va">${e(S.viewAs)}</h2>
       <p class="small">${e(S.viewAsHelp)}</p>
-      <div class="pills fill" role="group" aria-labelledby="va">${L.ROLES.map(r => `<button type="button" class="pill" aria-pressed="${cur === r}" data-act="viewAs" data-arg="${r}">${e(S.roles[r])}</button>`).join('')}</div>
+      <div class="pills fill" role="group" aria-labelledby="va">${L.ROLES.map(r => `<button type="button" class="pill" aria-pressed="${cur === r}" data-act="viewAs" data-arg="${r}">${e(nameOfRole(r))}</button>`).join('')}</div>
     </section>
     <section class="card">
       ${num('DefaultMarkupPct', st.settings.defaultMarkupPct)}
