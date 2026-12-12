@@ -293,6 +293,11 @@ input.step-val { height: 44px; border: 0; background: transparent; padding: 0; }
 
 /* ---------- Forms ---------- */
 .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+/* Side-by-side fields: when one label wraps onto two lines, its box still lines up with its neighbour. */
+@supports (grid-template-rows: subgrid) {
+  .grid2 > .field { display: grid; grid-template-columns: minmax(0, 1fr); grid-row: span 3; grid-template-rows: subgrid; row-gap: 4px; align-content: start; }
+  .grid2 > .field > label { align-self: end; }
+}
 .field label { font-size: 12px; color: var(--muted); }
 .field.strong-label label { font-size: 13px; font-weight: 700; color: var(--ink); }
 .input {
@@ -311,7 +316,8 @@ select.input {
 .input.must { border-width: 2px; height: 48px; font-size: 17px; }
 .input.error { border-color: var(--bad); }
 .input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-input[type="date"].input { min-height: 44px; }
+/* Date boxes have a built-in minimum width that made them stick out past their column. */
+input[type="date"].input { min-height: 44px; min-width: 0; max-width: 100%; display: block; }
 .field-error { font-size: 12px; font-weight: 600; color: var(--bad); }
 .inline-form { display: flex; gap: 10px; align-items: flex-end; }
 .inline-form .btn { min-height: 44px; }

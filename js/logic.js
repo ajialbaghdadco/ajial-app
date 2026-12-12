@@ -139,6 +139,7 @@ var PERMS = {
   seeCosts: ['Owner', 'Partner'],
   sendReminders: ['Owner', 'Partner'],
   setBarcode: ['Owner', 'Partner'],
+  addProduct: ['Owner', 'Partner'],
   payBaghdad: ['Owner', 'Partner'],
   withdraw: ['Owner', 'Partner'],
   seeMoney: ['Owner', 'Partner'],
@@ -1134,6 +1135,36 @@ export function statementText(st, businessName, today) {
   return [(businessName || 'Ajyal Baghdad') + tr(' - account statement', ' - كشف حساب'), c.name + ' · ' + today, '', head, '', tr('Recent entries:', 'آخر الحركات:')].concat(lines).concat(['', tr('Thank you.', 'شكراً لكم.')]).join('\n');
 }
 
+// New product from the Stock page (Goran or Diar). Packaging = how it arrives (Box, Bag, Set...).
+// A pack holding several single pieces (Box of 24 Piece) is sold by the box or by the piece.
+export function planAddProduct(db, input, user) {
+  if (!user || !can(user.role, 'addProduct')) return fail(tr('Only Goran or Diar can add products.', 'إضافة المنتجات لكوران أو ديار فقط.'));
+  input = input || {};
+  var clean = function (v) { return String(v === undefined || v === null ? '' : v).trim(); };
+  var name = clean(input.name);
+  if (!name) return fail(tr('Type the product name.', 'اكتب اسم المنتج.'));
+  var same = (db.Products || []).filter(function (p) { return clean(p.ProductName).toLowerCase() === name.toLowerCase(); })[0];
+  if (same) return fail(tr(name + ' is already in the list (' + same.ProductID + ').', name + ' موجود مسبقاً في القائمة (' + same.ProductID + ').'));
+  var unit = clean(input.unit);
+  if (!unit) return fail(tr('Pick the packaging type.', 'اختر نوع التعبئة.'));
+  var per = clean(input.perPack) === '' ? 1 : num(input.perPack);
+  if (!(per >= 1) || Math.floor(per) !== per || per > 10000) return fail(tr('Pieces in one pack must be a whole number, 1 or more.', 'عدد القطع في العبوة يجب أن يكون رقماً صحيحاً، 1 أو أكثر.'));
+  var small = per > 1 ? (clean(input.smallUnit) || 'Piece') : '';
+  if (per > 1 && small === unit) return fail(tr('The single piece needs a different name from the pack.', 'القطعة المفردة تحتاج اسماً مختلفاً عن العبوة.'));
+  var min = clean(input.minStock);
+  if (min !== '' && !(num(min) >= 0)) return fail(tr('Minimum stock must be 0 or more.', 'الحد الأدنى للمخزون يجب أن يكون صفراً أو أكثر.'));
+  var code = clean(input.barcode);
+  if (code) {
+    var taken = (db.Products || []).filter(function (p) { return clean(p.Barcode) === code; })[0];
+    if (taken) return fail(tr('That barcode already belongs to ' + taken.ProductName + '.', 'هذا الباركود مرتبط مسبقاً بـ ' + taken.ProductName + '.'));
+  }
+  var id = nextId(db.Products, 'ProductID', 'P', 3);
+  var row = { ProductID: id, ProductName: name, Brand: clean(input.brand), Category: clean(input.category), Unit: unit, Barcode: code,
+    MarkupPct: '', MinStock: min === '' ? '' : Math.round(num(min)), DataSheetURL: '', UseNotes: clean(input.notes), Active: 'Yes',
+    UnitsPerPack: per > 1 ? per : '', SmallUnit: small, Size: clean(input.size) };
+  return { ok: true, productId: id, name: name, ops: [{ op: 'append', tab: 'Products', row: row }] };
+}
+
 export function planSetBarcode(db, productId, barcode, user) {
   if (!user || !can(user.role, 'setBarcode')) return fail(tr('Only Goran or Diar can link barcodes.', 'ربط الباركود لكوران أو ديار فقط.'));
   var code = String(barcode || '').trim();
@@ -1246,6 +1277,8 @@ export function activityRow(db, action, input, r, user, now) {
       var held = (db.Users || []).filter(function (u) { return String(u.Role || '').trim() === input.value && u.Name; })[0];
       details = 'Viewed the app as ' + (held ? held.Name : input.value) + '.';
     } else details = 'Changed setting ' + input.name + ' to ' + (r.value !== undefined ? r.value : input.value) + '.';
+  } else if (action === 'addProduct') {
+    ref = r.productId; details = 'Added product ' + r.name + ' (' + (input.unit || '') + (num(input.perPack) > 1 ? ' of ' + num(input.perPack) + ' ' + (input.smallUnit || 'Piece') : '') + ').';
   } else if (action === 'setBarcode') {
     ref = input.productId; details = 'Linked barcode ' + input.barcode + ' to ' + prodName(input.productId) + '.';
   } else if (action === 'notifyDelivery') {

@@ -66,6 +66,7 @@ const mockActions = {
   addRecord: (db, p, u, t) => L.planRecord(db, p.tab, p.record, u, t, columnsOf(p.tab)),
   setting: (db, p, u) => L.planSetting(db, p.name, p.value, u),
   setBarcode: (db, p, u) => L.planSetBarcode(db, p.productId, p.barcode, u),
+  addProduct: (db, p, u) => L.planAddProduct(db, p, u),
   notifyDelivery: () => ({ ok: true, ops: [] }),
   baghdadStart: (db, p, u, t) => L.planBaghdadStart(db, p, u, t),
   moneyStart: (db, p, u, t) => L.planMoneyStart(db, p, u, t),

@@ -39,6 +39,7 @@ const app = {
   rec: { tab: '', data: null, loading: false, form: {} },
   setForm: {},
   mform: { amount: '', currency: 'IQD', rate: '', method: 'Cash', date: '', notes: '' },
+  nprod: {},
   stmt: { id: '', data: null },
   pform: { price: '', ship: '', sell: '' },
   remindLang: localStorage.getItem('ajyal.remindLang') || 'ar',
@@ -739,6 +740,7 @@ function stockView() {
   const unit = p ? p.unit : '';
   return `<div class="stack">
     ${header(S.stockTitleMgr, S.stockSubMgr)}
+    ${can('addProduct') ? `<button type="button" class="btn ghost" data-act="openSheet" data-arg="newProduct">${icon('plus', 18)}${e(S.newProduct)}</button>` : ''}
     ${waitingList(true)}
     <form class="card" data-form="batch" novalidate>
       <div class="field"><label for="r-prod">${e(S.product)}</label>
@@ -1268,6 +1270,30 @@ function sheetView() {
         <div class="field"><label for="m-notes">${e(S.notes)}</label><input id="m-notes" class="input" data-model="mform.notes" value="${e(f.notes)}"></div>
         <button type="submit" class="btn primary" ${app.busy ? 'disabled' : ''}>${e(S.payBaghdad)}</button>
       </form>`;
+  } else if (sh.type === 'newProduct') {
+    const f = app.nprod, lists = app.state.lists || {};
+    const units = (lists.Units && lists.Units.length ? lists.Units : ['Box', 'Piece', 'Set', 'Bag', 'Bucket', 'Can', 'Tube', 'Carton', 'Drum', 'Roll']);
+    const opts = (list, val, blank) => (blank ? '<option value=""></option>' : '') + list.map(x => `<option value="${e(x)}" ${x === val ? 'selected' : ''}>${e((S.units && S.units[x]) || x)}</option>`).join('');
+    const per = L.num(f.perPack), packed = per > 1;
+    const bad = (k) => f.tried && k;
+    title = S.newProductTitle;
+    content = `<form class="stack" data-form="newProduct" novalidate>
+        <div class="field strong-label"><label for="np-name">${e(S.npName)}</label><input id="np-name" class="input ${bad(!String(f.name || '').trim()) ? 'error' : ''}" dir="auto" autocomplete="off" data-model="nprod.name" value="${e(f.name || '')}" required></div>
+        <div class="field strong-label"><label for="np-unit">${e(S.npPackaging)}</label><select id="np-unit" class="input ${bad(!f.unit) ? 'error' : ''}" data-model="nprod.unit" required>${opts(units, f.unit, true)}</select></div>
+        <div class="grid2">
+          <div class="field"><label for="np-per">${e(S.npPerPack)}</label><input id="np-per" class="input" inputmode="numeric" data-int data-model="nprod.perPack" value="${e(f.perPack || '1')}"></div>
+          ${packed ? `<div class="field"><label for="np-small">${e(S.npSmall)}</label><select id="np-small" class="input" data-model="nprod.smallUnit">${opts(units.filter(u => u !== f.unit), f.smallUnit || 'Piece', false)}</select></div>` : `<div class="field"><label for="np-size">${e(S.npSize)}</label><input id="np-size" class="input" dir="auto" placeholder="${e(S.npSizeHint)}" data-model="nprod.size" value="${e(f.size || '')}"></div>`}
+        </div>
+        <p class="small">${e(packed && f.unit ? S.npPackEcho(unitWord(f.unit, 1), per, unitWord(f.smallUnit || 'Piece', per), unitWord(f.smallUnit || 'Piece', 1)) : S.npPerPackHelp)}</p>
+        ${packed ? `<div class="field"><label for="np-size">${e(S.npSize)}</label><input id="np-size" class="input" dir="auto" placeholder="${e(S.npSizeHint)}" data-model="nprod.size" value="${e(f.size || '')}"></div>` : ''}
+        <div class="grid2">
+          <div class="field"><label for="np-brand">${e(S.npBrand)}</label><select id="np-brand" class="input" data-model="nprod.brand">${opts(lists.Brands || [], f.brand, true)}</select></div>
+          <div class="field"><label for="np-cat">${e(S.npCategory)}</label><select id="np-cat" class="input" data-model="nprod.category">${opts(lists.Categories || [], f.category, true)}</select></div>
+          <div class="field"><label for="np-min">${e(S.npMin)}</label><input id="np-min" class="input" inputmode="numeric" data-int data-model="nprod.minStock" value="${e(f.minStock || '')}"></div>
+          <div class="field"><label for="np-code">${e(S.npBarcode)}</label><input id="np-code" class="input" inputmode="numeric" autocomplete="off" data-model="nprod.barcode" value="${e(f.barcode || '')}"></div>
+        </div>
+        <button type="submit" class="btn primary" ${app.busy ? 'disabled' : ''}>${e(S.npSave)}</button>
+      </form>`;
   } else if (sh.type === 'withdraw') {
     const f = app.mform;
     title = S.takeOutTitle;
@@ -1486,6 +1512,7 @@ root.addEventListener('submit', (ev) => {
   else if (f === 'count') saveCount();
   else if (f === 'walkInName') saveWalkInName();
   else if (f === 'baghdadPay') sheetAct('baghdadPay', { amount: app.mform.amount, currency: app.mform.currency, exchangeRate: app.mform.rate, method: app.mform.method, date: app.mform.date || app.state.today, notes: app.mform.notes }, (x) => S.baghdadPaidToast(iqd(x.amountIQD)));
+  else if (f === 'newProduct') saveNewProduct();
   else if (f === 'withdraw') sheetAct('withdraw', { amount: app.mform.amount, notes: app.mform.notes, date: app.mform.date || app.state.today }, (x) => S.takenOut(iqd(x.amountIQD)));
 });
 
@@ -1566,6 +1593,7 @@ const ACTIONS = {
     const [type, id] = arg.split(':');
     if (type === 'payment') app.pay = { amount: '', currency: 'IQD', rate: '', method: 'Cash', notes: '' };
     if (type === 'record') app.rec.form = {};
+    if (type === 'newProduct') app.nprod = { name: '', unit: '', perPack: '1', smallUnit: 'Piece', size: '', brand: '', category: '', minStock: '', barcode: '', tried: false };
     if (type === 'reminder') app.remindLang = localStorage.getItem('ajyal.remindLang') || 'ar';
     if (type === 'priceBatch') { app.pform = { price: '', ship: '', sell: '' }; app.sheet = { type, batchId: id }; app.sheetJustOpened = true; render(); return; }
     if (['moneyStart', 'baghdadStart', 'baghdadPay', 'withdraw'].includes(type)) {
@@ -1616,6 +1644,14 @@ async function savePayment() {
   const c = cust(app.sheet.customerId), p = app.pay;
   const r = await act('payment', { customerId: c.id, amount: p.amount, currency: p.currency, exchangeRate: p.rate, method: p.method, notes: p.notes }, (x) => S.paymentSaved(iqd(x.amountIQD), c.name));
   if (r && r.ok) { app.sheet = null; if (app.route === 'customer') loadStatement(app.param); else render(); }
+}
+
+async function saveNewProduct() {
+  const f = app.nprod;
+  if (!String(f.name || '').trim() || !f.unit) { f.tried = true; render(); toast(!String(f.name || '').trim() ? S.npNeedName : S.npNeedPackaging); return; }
+  const per = L.num(f.perPack) > 1 ? Math.floor(L.num(f.perPack)) : 1;
+  const r = await act('addProduct', { name: f.name, unit: f.unit, perPack: per, smallUnit: per > 1 ? (f.smallUnit || 'Piece') : '', size: f.size, brand: f.brand, category: f.category, minStock: f.minStock, barcode: f.barcode }, (x) => S.npSaved(x.name));
+  if (r && r.ok) { app.recv.productId = r.productId; app.sheet = null; render(); }
 }
 
 async function saveBatch() {
