@@ -318,6 +318,12 @@ select.input {
 .input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* Date boxes have a built-in minimum width that made them stick out past their column. */
 input[type="date"].input { min-height: 44px; min-width: 0; max-width: 100%; display: block; }
+/* iPhone: Safari draws the date inside its own inner box, which sat a few pixels high once the box
+   became a block. Give the box even top and bottom padding (11 + 20 + 11 + 2 border = 44) and let
+   the inner date fill exactly one line, so it sits in the middle like the other boxes. */
+input[type="date"].input { height: 44px; padding-top: 11px; padding-bottom: 11px; line-height: 20px; }
+input[type="date"].input::-webkit-date-and-time-value { margin: 0; padding: 0; min-height: 20px; line-height: 20px; text-align: start; }
+html[lang="ar"] input[type="date"].input::-webkit-date-and-time-value { text-align: right; }
 .field-error { font-size: 12px; font-weight: 600; color: var(--bad); }
 .inline-form { display: flex; gap: 10px; align-items: flex-end; }
 .inline-form .btn { min-height: 44px; }
