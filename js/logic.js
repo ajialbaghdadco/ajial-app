@@ -111,6 +111,20 @@ export function pctNumber(v) {
   return num(v);
 }
 
+// "View the app as" is kept per owner (Settings row "ViewAs:<email>"), so one owner previewing Mustafa's
+// screens does not change what another owner sees. The old shared "ViewAs" row still counts for OwnerEmail.
+export function viewAsFor(db, email) {
+  var e = String(email || '').trim().toLowerCase(), own = null, shared = null, ownerEmail = '';
+  (db.Settings || []).forEach(function (r) {
+    var k = String(r.Setting || '').trim(), v = String(r.Value || '').trim();
+    if (k.toLowerCase() === ('viewas:' + e)) own = v;
+    if (k === 'ViewAs') shared = v;
+    if (k === 'OwnerEmail') ownerEmail = v.toLowerCase();
+  });
+  var pick = own !== null ? own : (e && e === ownerEmail ? shared : null);
+  return ROLES.indexOf(pick) >= 0 ? pick : 'Owner';
+}
+
 // Find the signed-in person. The Sheet is the only source of roles.
 // Owner may preview another role through Settings.ViewAs (testing).
 export function resolveUser(db, email) {
@@ -123,8 +137,7 @@ export function resolveUser(db, email) {
   if (!u) return null;
   var role = ROLES.indexOf(String(u.Role).trim()) >= 0 ? String(u.Role).trim() : null;
   if (!role) return null;
-  var settings = readSettings(db.Settings);
-  var effective = role === 'Owner' ? settings.viewAs : role;
+  var effective = role === 'Owner' ? viewAsFor(db, e) : role;
   return { email: e, name: String(u.Name || e), realRole: role, role: effective };
 }
 
@@ -871,6 +884,10 @@ export function planSetting(db, name, value, user) {
   if ((name === 'DefaultMarkupPct' || name === 'StaffMaxDiscountPct') && (num(value) < 0 || num(value) > 100)) return fail(tr('Use a percent from 0 to 100.', 'استخدم نسبة من 0 إلى 100.'));
   if ((name === 'ExpiryWarnDays' || name === 'ReorderDays') && (num(value) < 1 || num(value) > 365)) return fail(tr('Use a number of days from 1 to 365.', 'استخدم عدد أيام من 1 إلى 365.'));
   if (name === 'ReceiptNoBase' && num(value) < 0) return fail(tr('Use 0 or a positive number.', 'استخدم صفراً أو رقماً موجباً.'));
+  if (name === 'ViewAs') {
+    var key = 'ViewAs:' + String(user.email || '').trim().toLowerCase();
+    return { ok: true, setting: name, value: value, ops: [{ op: 'upsert', tab: 'Settings', key: 'Setting', id: key, set: { Value: value, Notes: 'What ' + user.name + ' sees in the app (Owner = own view). Set from Settings > View the app as.' } }] };
+  }
   var v = name.indexOf('Pct') > 0 ? num(value) + '%' : /Days$|NoBase$/.test(name) ? String(Math.round(num(value))) : value;
   // upsert: a setting the Sheet doesn't list yet gets its own row.
   return { ok: true, setting: name, value: v, ops: [{ op: 'upsert', tab: 'Settings', key: 'Setting', id: name, set: { Value: v } }] };
@@ -1275,7 +1292,7 @@ export function activityRow(db, action, input, r, user, now) {
     if (input.name === 'ViewAs') {
       // Names, not role titles (Goran, 12 Dec 2026).
       var held = (db.Users || []).filter(function (u) { return String(u.Role || '').trim() === input.value && u.Name; })[0];
-      details = 'Viewed the app as ' + (held ? held.Name : input.value) + '.';
+      details = 'Viewed the app as ' + (input.value === 'Owner' ? user.name : (held ? held.Name : input.value)) + '.';
     } else details = 'Changed setting ' + input.name + ' to ' + (r.value !== undefined ? r.value : input.value) + '.';
   } else if (action === 'addProduct') {
     ref = r.productId; details = 'Added product ' + r.name + ' (' + (input.unit || '') + (num(input.perPack) > 1 ? ' of ' + num(input.perPack) + ' ' + (input.smallUnit || 'Piece') : '') + ').';

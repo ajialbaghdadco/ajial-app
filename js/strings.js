@@ -260,7 +260,7 @@ const en = {
   settingsTitle: 'Settings',
   settingsSub: '',
   noAccess: 'You can’t open this page.',
-  viewAsHelp: 'Preview the app as Diar or Mustafa would see it. Switch back to Goran when done.',
+  viewAsHelp: 'Preview the app as Diar or Mustafa would see it. Switch back to your own name when done.',
   team: 'Team',
   noEmail: 'email missing',
   settingNames: {
@@ -528,7 +528,7 @@ const ar = {
   brandAlt: 'Ajial Baghdad',
   brandAltLang: 'en',
   demoPeople: { Owner: 'كوران', Partner: 'ديار', Staff: 'مصطفى' },
-  people: { Goran: 'كوران', Diar: 'ديار', Mustafa: 'مصطفى' },
+  people: { Goran: 'كوران', Diar: 'ديار', Mustafa: 'مصطفى', 'Karokh Shwan': 'كاروخ شوان', Karokh: 'كاروخ' },
   cols: {
     CustomerID: 'رمز الزبون', CustomerName: 'اسم الزبون', Type: 'النوع', ContactPerson: 'الشخص المسؤول', Phone: 'الهاتف',
     CreditLimit: 'الحد الائتماني', PaymentTermsDays: 'مدة السداد (أيام)', Notes: 'ملاحظات', Active: 'فعّال',
@@ -781,7 +781,7 @@ const ar = {
   settingsTitle: 'الإعدادات',
   settingsSub: '',
   noAccess: 'لا يمكنك فتح هذه الصفحة.',
-  viewAsHelp: 'شاهد التطبيق كما يراه ديار أو مصطفى. ارجع إلى كوران عند الانتهاء.',
+  viewAsHelp: 'شاهد التطبيق كما يراه ديار أو مصطفى. ارجع إلى اسمك عند الانتهاء.',
   team: 'الفريق',
   noEmail: 'البريد ناقص',
   settingNames: {

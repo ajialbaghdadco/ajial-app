@@ -63,6 +63,7 @@ const plural = (unit, n) => !unit ? '' : (n === 1 ? unit.toLowerCase() : unit.to
 const person = (n) => (S.people && S.people[n]) || n;
 // The name of whoever holds a role (Goran, Diar, Mustafa). Role titles are never shown: Goran's wish, 12 Dec 2026.
 const nameOfRole = (r) => {
+  if (r === 'Owner' && app.state && app.state.me.realRole === 'Owner') return person(app.state.me.name);   // each owner sees their own name
   const t = app.state && (app.state.team || []).find(x => x.role === r && x.name);
   return person(t ? t.name : (S.demoPeople[r] || r));
 };
@@ -956,7 +957,7 @@ function fieldFor(tab, col) {
 function settingsView() {
   const st = app.state;
   if (st.me.realRole !== 'Owner') return `<div class="stack">${header(S.settingsTitle, '', 'menu')}<div class="banner bad">${e(S.noAccess)}</div></div>`;
-  const cur = api.mock ? api.mockRole() : st.settings.viewAs;
+  const cur = api.mock ? api.mockRole() : st.me.role;
   const num = (name, v) => {
     const val = app.setForm[name] !== undefined ? app.setForm[name] : v;
     return `<form class="inline-form" data-form="setting" data-name="${name}">
