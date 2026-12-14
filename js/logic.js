@@ -137,8 +137,11 @@ export function resolveUser(db, email) {
   if (!u) return null;
   var role = ROLES.indexOf(String(u.Role).trim()) >= 0 ? String(u.Role).trim() : null;
   if (!role) return null;
-  var effective = role === 'Owner' ? viewAsFor(db, e) : role;
-  return { email: e, name: String(u.Name || e), realRole: role, role: effective };
+  // Only Goran (OwnerEmail) may preview other people's screens; other owners always see their own (Goran, 14 Dec 2026).
+  var ownerEmail = readSettings(db.Settings).ownerEmail;
+  var canPreview = role === 'Owner' && (!ownerEmail || e === ownerEmail);
+  var effective = role === 'Owner' ? (canPreview ? viewAsFor(db, e) : 'Owner') : role;
+  return { email: e, name: String(u.Name || e), realRole: role, role: effective, canPreview: canPreview };
 }
 
 var PERMS = {
@@ -880,6 +883,7 @@ export function planSetting(db, name, value, user) {
   var allowed = ['ViewAs', 'DefaultMarkupPct', 'StaffMaxDiscountPct', 'DefaultCreditTermsDays', 'DefaultCreditLimitIQD', 'QuoteValidHours', 'BusinessName',
     'ExpiryWarnDays', 'ReorderDays', 'ReceiptNoBase', 'ReceiptPhones', 'ReceiptAddress', 'BusinessNameAr'];
   if (allowed.indexOf(name) < 0) return fail(tr('That setting can only be changed in the Sheet.', 'هذا الإعداد يُغيَّر من جدول البيانات فقط.'));
+  if (name === 'ViewAs' && !user.canPreview) return fail(tr('Only Goran can preview other people’s screens.', 'معاينة شاشات الآخرين لكوران فقط.'));
   if (name === 'ViewAs' && ROLES.indexOf(value) < 0) return fail(tr('Pick Goran, Diar or Mustafa.', 'اختر كوران أو ديار أو مصطفى.'));
   if ((name === 'DefaultMarkupPct' || name === 'StaffMaxDiscountPct') && (num(value) < 0 || num(value) > 100)) return fail(tr('Use a percent from 0 to 100.', 'استخدم نسبة من 0 إلى 100.'));
   if ((name === 'ExpiryWarnDays' || name === 'ReorderDays') && (num(value) < 1 || num(value) > 365)) return fail(tr('Use a number of days from 1 to 365.', 'استخدم عدد أيام من 1 إلى 365.'));
@@ -1521,7 +1525,7 @@ export function buildState(db, user, today) {
   var closes = (db.CashClose || []).slice(-7).reverse().map(function (c) { return { id: c.CloseID, date: c.Date, by: c.ClosedBy, expected: num(c.Expected), counted: num(c.Counted), difference: num(c.Difference) }; });
   var state = {
     today: today,
-    me: { name: user.name, email: user.email, role: user.role, realRole: user.realRole },
+    me: { name: user.name, email: user.email, role: user.role, realRole: user.realRole, canPreview: !!user.canPreview },
     settings: settings,
     lists: db.Lists || {},
     products: products,
@@ -1530,7 +1534,7 @@ export function buildState(db, user, today) {
     cash: cashToday(db, today),
     closes: closes,
     pending: can(user.role, 'approveCredit') ? pendingSales(db) : pendingSales(db).filter(function (p) { return p.soldBy === user.name; }),
-    team: user.realRole === 'Owner' ? (db.Users || []).map(function (u) { return { name: u.Name, role: u.Role, hasEmail: !!u.Email }; }) : [],
+    team: user.realRole === 'Owner' ? (db.Users || []).map(function (u) { return { name: u.Name, role: u.Role, title: String(u.Title || '').trim(), hasEmail: !!u.Email }; }) : [],
     baghdad: can(user.role, 'seeMoney') ? baghdadLedger(db) : null,
     money: can(user.role, 'seeMoney') ? companyMoney(db, today) : null,
     needsPrice: batchesNeedingPrice(db),

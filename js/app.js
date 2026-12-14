@@ -84,9 +84,14 @@ function fmtMonth(iso) {
   const [y, m] = iso.split('-').map(Number);
   return new Date(y, m - 1, 1).toLocaleDateString(S.locale, { month: 'short', year: 'numeric' });
 }
+// A person's title: their own from the Users tab Title column (Karokh = Owner), else Management or Staff.
+const titleOf = (t) => (t.title ? ((S.titles && S.titles[t.title]) || t.title) : (S.roles[t.role] || t.role));
+
 function initials(name) {
-  const known = { Goran: 'GK', Diar: 'DR', Mustafa: 'MS' };
-  return known[name] || String(name || '?').slice(0, 2).toUpperCase();
+  const known = { Goran: 'GK', Diar: 'DR', Mustafa: 'MS', Karokh: 'KS' };
+  if (known[name]) return known[name];
+  const parts = String(name || '?').trim().split(/\s+/);
+  return (parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : parts[0].slice(0, 2)).toUpperCase();   // Karokh Shwan -> KS
 }
 
 const ICONS = {
@@ -277,13 +282,14 @@ function topbar() {
 }
 
 function roleStrip() {
-  const cur = api.mockRole();
+  const cur = api.mockPerson();
   const people = S.demoPeople;
+  const demo = [['Owner', people.Owner, 'Owner'], ['Owner|Karokh', person('Karokh'), 'Owner', 'Owner'], ['Partner', people.Partner, 'Partner'], ['Staff', people.Staff, 'Staff']];
   return `<div class="role-strip">
     <div class="role-strip-head"><span class="eyebrow">${e(S.viewAs)}</span><span class="small">${e(S.sampleData)}</span></div>
     <div class="role-btns" role="group" aria-label="${e(S.viewAs)}">
-      ${L.ROLES.map(r => `<button type="button" class="role-btn" aria-pressed="${cur === r}" data-act="mockRole" data-arg="${r}">
-        <span class="role-btn-title">${e(people[r])}</span><span class="role-btn-name">${e(S.roles[r])}</span></button>`).join('')}
+      ${demo.map(([k, name, r, title]) => `<button type="button" class="role-btn" aria-pressed="${cur === k}" data-act="mockRole" data-arg="${k}">
+        <span class="role-btn-title">${e(name)}</span><span class="role-btn-name">${e(titleOf({ role: r, title }))}</span></button>`).join('')}
     </div>
   </div>`;
 }
@@ -972,10 +978,10 @@ function settingsView() {
   };
   return `<div class="stack">
     ${header(S.settingsTitle, S.settingsSub, 'menu')}
-    <section class="card" aria-labelledby="va"><h2 class="card-title" id="va">${e(S.viewAs)}</h2>
+    ${st.me.canPreview ? `<section class="card" aria-labelledby="va"><h2 class="card-title" id="va">${e(S.viewAs)}</h2>
       <p class="small">${e(S.viewAsHelp)}</p>
       <div class="pills fill" role="group" aria-labelledby="va">${L.ROLES.map(r => `<button type="button" class="pill" aria-pressed="${cur === r}" data-act="viewAs" data-arg="${r}">${e(nameOfRole(r))}</button>`).join('')}</div>
-    </section>
+    </section>` : ''}
     <section class="card">
       ${num('DefaultMarkupPct', st.settings.defaultMarkupPct)}
       ${num('StaffMaxDiscountPct', st.settings.staffMaxDiscountPct)}
@@ -990,7 +996,7 @@ function settingsView() {
       ${txt('ReceiptAddress', st.settings.receiptAddress)}
     </section>
     <section class="card" aria-labelledby="tm"><h2 class="card-title" id="tm">${e(S.team)}</h2>
-      ${st.team.map(t => `<div class="row ruled"><span>${e(person(t.name))}</span><span class="row-start"><span class="strong">${e(S.roles[t.role] || t.role)}</span>${t.hasEmail ? '' : `<span class="chip late">${e(S.noEmail)}</span>`}</span></div>`).join('')}
+      ${st.team.map(t => `<div class="row ruled"><span>${e(person(t.name))}</span><span class="row-start"><span class="strong">${e(titleOf(t))}</span>${t.hasEmail ? '' : `<span class="chip late">${e(S.noEmail)}</span>`}</span></div>`).join('')}
     </section>
     ${api.mock ? `<button type="button" class="btn ghost" data-act="resetDemo">${e(S.resetDemo)}</button>` : ''}
   </div>`;

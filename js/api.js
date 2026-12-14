@@ -9,7 +9,7 @@ const GOOGLE_CLIENT_ID = '32544149186-5t37hpije6umm9u2rkt912as8em7utr1.apps.goog
 
 import * as L from './logic.js';
 
-const MOCK_KEY = 'ajyal.mock.db.v7';   // raise when mock.json gains tabs or columns
+const MOCK_KEY = 'ajyal.mock.db.v9';   // raise when mock.json gains tabs or columns
 const ROLE_KEY = 'ajyal.mock.role';
 const TOKEN_KEY = 'ajyal.idtoken';
 
@@ -42,10 +42,13 @@ async function loadMock() {
 
 function saveMock() { localStorage.setItem(MOCK_KEY, JSON.stringify(mockDb)); }
 
+// The demo person is stored as a role, or role|name when two people share a role (two owners).
 function mockUser() {
-  const role = localStorage.getItem(ROLE_KEY) || 'Owner';
-  const row = (mockDb.Users || []).find(u => u.Role === role) || { Name: role };
-  return { name: row.Name, email: row.Email || role.toLowerCase() + '@demo', role, realRole: role };
+  const [role, name] = (localStorage.getItem(ROLE_KEY) || 'Owner').split('|');
+  const row = (mockDb.Users || []).find(u => u.Role === role && (!name || u.Name === name)) || { Name: name || role };
+  const email = row.Email || role.toLowerCase() + '@demo';
+  const owner = L.readSettings(mockDb.Settings).ownerEmail;
+  return { name: row.Name, email, role, realRole: role, canPreview: role === 'Owner' && (!owner || email.toLowerCase() === owner) };
 }
 
 function columnsOf(tab) {
@@ -195,7 +198,8 @@ export const api = {
   },
 
   // Testing only: pick which person the demo runs as.
-  mockRole() { return localStorage.getItem(ROLE_KEY) || 'Owner'; },
+  mockRole() { return (localStorage.getItem(ROLE_KEY) || 'Owner').split('|')[0]; },
+  mockPerson() { return localStorage.getItem(ROLE_KEY) || 'Owner'; },
   setMockRole(role) { localStorage.setItem(ROLE_KEY, role); },
   resetMock() { localStorage.removeItem(MOCK_KEY); mockDb = null; }
 };

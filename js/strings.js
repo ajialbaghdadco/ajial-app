@@ -17,6 +17,7 @@ const en = {
   approvalNote: (t) => t,
 
   roles: { Owner: 'Management', Partner: 'Management', Staff: 'Staff' },
+  titles: { Owner: 'Owner' },   // a person's own title from the Users tab (Karokh)
   viewAs: 'View the app as',
   sampleData: 'Sample data',
   demoBand: 'Demo mode: sample data on this device only. Nothing is saved to the Sheet.',
@@ -528,7 +529,7 @@ const ar = {
   brandAlt: 'Ajial Baghdad',
   brandAltLang: 'en',
   demoPeople: { Owner: 'كوران', Partner: 'ديار', Staff: 'مصطفى' },
-  people: { Goran: 'كوران', Diar: 'ديار', Mustafa: 'مصطفى', 'Karokh Shwan': 'كاروخ شوان', Karokh: 'كاروخ' },
+  people: { Goran: 'كوران', Diar: 'ديار', Mustafa: 'مصطفى', Karokh: 'كاروخ' },
   cols: {
     CustomerID: 'رمز الزبون', CustomerName: 'اسم الزبون', Type: 'النوع', ContactPerson: 'الشخص المسؤول', Phone: 'الهاتف',
     CreditLimit: 'الحد الائتماني', PaymentTermsDays: 'مدة السداد (أيام)', Notes: 'ملاحظات', Active: 'فعّال',
@@ -548,6 +549,7 @@ const ar = {
     .replace('over credit limit', 'تجاوز الحد الائتماني'),
 
   roles: { Owner: 'الإدارة', Partner: 'الإدارة', Staff: 'الموظف' },
+  titles: { Owner: 'المالك' },
   viewAs: 'عرض التطبيق كـ',
   sampleData: 'بيانات تجريبية',
   demoBand: 'وضع تجريبي: بيانات تجريبية على هذا الجهاز فقط. لا يُحفظ شيء في جدول البيانات.',
